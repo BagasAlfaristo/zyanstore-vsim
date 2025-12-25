@@ -1,0 +1,162 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  passwordHash String
+  role         Role         @default(USER)
+  offers       PhoneOffer[] // ✅ NEW
+  status       UserStatus   @default(ACTIVE) // ✅ NEW
+  updatedAt    DateTime     @updatedAt // ✅ NEW (optional tapi bagus)
+  drafts       OrderDraft[]
+
+  wallet Wallet?
+  orders Order[]
+  logs   AdminLog[] // ✅ NEW
+
+  createdAt DateTime @default(now())
+}
+
+model AdminLog {
+  id        String   @id @default(cuid())
+  action    String
+  actorId   String?
+  targetId  String?
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  target User? @relation(fields: [targetId], references: [id])
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+model Wallet {
+  userId   String   @id
+  balance  Int      @default(0)
+  reserved Int      @default(0)
+  user     User     @relation(fields: [userId], references: [id])
+  ledger   Ledger[]
+}
+
+model Ledger {
+  id        String   @id @default(cuid())
+  userId    String
+  delta     Int
+  reason    String
+  refType   String?
+  refId     String?
+  createdAt DateTime @default(now())
+  wallet    Wallet   @relation(fields: [userId], references: [userId])
+}
+
+model PhoneOffer {
+  id       String @id @default(cuid())
+  provider String @default("5sim")
+  country  String
+  operator String
+  product  String @default("discord")
+
+  phone String
+  price Int    @default(1) // cost/credit
+  meta  Json? // raw payload provider (optional)
+
+  expiresAt DateTime // offer cuma valid sebentar
+  createdAt DateTime @default(now())
+
+  // siapa yang lihat/ambil offer ini
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+}
+
+model OfferPreset {
+  id        String       @id @default(cuid())
+  drafts    OrderDraft[]
+  service   String       @default("default") // nama layanan/produk di UI
+  country   String
+  operator  String // mis "virtual53" atau kode internal kamu
+  price     Float // coin/unit cost yang kamu tampilkan
+  active    Boolean      @default(true)
+  sortOrder Int          @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([service, active, sortOrder])
+}
+
+model OrderDraft {
+  id       String @id @default(cuid())
+  userId   String
+  presetId String
+  service  String
+  country  String
+  operator String
+  price    Float
+  status   String @default("SELECTED") // SELECTED | CONFIRMED | CANCELED
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User        @relation(fields: [userId], references: [id])
+  preset OfferPreset @relation(fields: [presetId], references: [id])
+
+  @@index([userId, createdAt])
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  userId          String
+  provider        String      @default("5sim")
+  providerOrderId Int
+  phone           String
+  status          OrderStatus @default(PENDING)
+
+  reservedCredits Int @default(1)
+  chargedCredits  Int @default(0)
+
+  country  String
+  operator String
+  product  String @default("discord")
+
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User         @relation(fields: [userId], references: [id])
+  sms  SmsMessage[]
+}
+
+model SmsMessage {
+  id         String   @id @default(cuid())
+  orderId    String
+  sender     String?
+  text       String
+  code       String?
+  receivedAt DateTime @default(now())
+  order      Order    @relation(fields: [orderId], references: [id])
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  RECEIVED
+  FINISHED
+  CANCELED
+  EXPIRED
+  ERROR
+}
