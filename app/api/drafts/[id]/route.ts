@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 
-export async function GET(req: Request, ctx: { params: { id: string } }) {
+export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   let me: any;
   try {
     me = await requireUser(req);
@@ -12,10 +12,11 @@ export async function GET(req: Request, ctx: { params: { id: string } }) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const id = String(ctx.params.id);
+  const { id } = await ctx.params; // <-- inti fix Next 15
+  const draftId = String(id);
 
   const draft = await prisma.orderDraft.findFirst({
-    where: { id, userId: me.id },
+    where: { id: draftId, userId: me.id },
     include: { preset: true },
   });
 

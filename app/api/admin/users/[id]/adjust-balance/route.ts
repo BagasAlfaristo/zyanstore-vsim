@@ -4,11 +4,13 @@ import { requireAdmin } from "@/lib/admin";
 
 export async function POST(
   req: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     await requireAdmin();
-    const userId = params.id;
+
+    const { id: userId } = await params;
+
     const body = await req.json().catch(() => ({}));
     const delta = Number(body.delta);
     const reason = String(body.reason || "ADMIN_ADJUST");

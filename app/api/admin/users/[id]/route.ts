@@ -4,11 +4,13 @@ import { requireAdmin } from "@/lib/admin";
 
 export async function PATCH(
   req: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     await requireAdmin();
-    const id = params.id;
+
+    const { id } = await params;
+
     const body = await req.json().catch(() => ({}));
 
     const role = body.role as "USER" | "ADMIN" | undefined;
